@@ -1,50 +1,10 @@
 
 from mysql.connector import connect
-
+from constants import PROCEDURES, INSERT_FIELDS, ALLOWED_TABLES
 
 class MySqlConnection:
 
     _instance = None
-
-    _procedures = {
-        "insert": {
-            "Payer": "insertPayer",
-            "Unity": "insertUnity",
-            "CondominiumPayment": "insertCondominiumPayment"
-        },
-        "delete": {
-            "Payer": "deletePayer",
-            "Unity": "deleteUnity",
-            "CondominiumPayment": "deleteCondominiumPayment"
-        }
-    }
-
-    # Ordem EXATA dos parâmetros das procedures
-    _insert_fields = {
-        "Payer": (
-            "firstName",
-            "lastName",
-            "email",
-            "phone"
-        ),
-        "Unity": (
-            "location",
-        ),
-        "CondominiumPayment": (
-            "paymentDate",
-            "comprovante",
-            "yearRef",
-            "monthRef",
-            "payer",
-            "unity"
-        )
-    }
-
-    _allowed_tables = {
-        "Payer",
-        "Unity",
-        "CondominiumPayment"
-    }
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -71,16 +31,16 @@ class MySqlConnection:
         return self._connection.cursor()
 
     def insert(self, tableName: str, **kwargs):
-        procedure = self._procedures["insert"].get(tableName)
-        fields = self._insert_fields.get(tableName)
+        procedure = PROCEDURES["insert"].get(tableName)
+        fields = INSERT_FIELDS.get(tableName)
 
         if procedure is None or fields is None:
-            raise ValueError(f"Tabela não permitida: {tableName}")
+            raise ValueError(f"Table not allowed: {tableName}")
 
-        missing = [field for field in fields if field not in kwargs]
+        missing = [f for f in fields if f not in kwargs]
 
         if missing:
-            raise ValueError(f"Campos obrigatórios ausentes: {missing}")
+            raise ValueError(f"Fields missing: {missing}")
 
         params = tuple(kwargs[field] for field in fields)
 
@@ -98,10 +58,10 @@ class MySqlConnection:
             cursor.close()
 
     def delete(self, tableName: str, deleteRef: int):
-        procedure = self._procedures["delete"].get(tableName)
+        procedure = PROCEDURES["delete"].get(tableName)
 
         if procedure is None:
-            raise ValueError(f"Tabela não permitida: {tableName}")
+            raise ValueError(f"Table not allowed: {tableName}")
 
         cursor = self.get_cursor()
 
@@ -116,14 +76,14 @@ class MySqlConnection:
         finally:
             cursor.close()
 
-    def select(self, tableName: str):
-        if tableName not in self._allowed_tables:
-            raise ValueError(f"Tabela não permitida: {tableName}")
+    def select(self, tableName: str, columns: str = "*") -> list:
+        if tableName not in ALLOWED_TABLES:
+            raise ValueError(f"Table not allowed: {tableName}")
 
         cursor = self.get_cursor()
 
         try:
-            cursor.execute(f"SELECT * FROM `{tableName}`")
+            cursor.execute(f"SELECT {columns} FROM `{tableName}`")
             return cursor.fetchall()
 
         finally:

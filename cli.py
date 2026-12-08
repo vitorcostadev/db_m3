@@ -1,8 +1,9 @@
-
 from connector import MySqlConnection
 from pathlib import Path
 from constants import *
-
+from webbrowser import open
+import subprocess
+import os
 
 class CLI:
 
@@ -13,24 +14,39 @@ class CLI:
             db="db-m3"
         )
 
+    def clear_console(self):
+        subprocess.run(
+            "clear" if os.name == "posix" else "cls",
+            shell=True,
+            check=False,
+        )
+
+    def pause(self):
+        input("\nPress Enter to continue...")
+
+    def ask(self, prompt: str, clear: bool = True) -> str:
+        if clear:
+            self.clear_console()
+        return input(prompt).strip()
+
     def openAsUri(self, path: str):
         file = Path(path)
 
         if not file.is_file():
-            print("Arquivo não encontrado.")
+            print("File not found.")
             return False
 
-        from webbrowser import open as open_browser
-        return open_browser(file.resolve().as_uri())
+        
+        return open(file.resolve().as_uri())
 
     def insert_record(self, tableName: str):
 
         try:
             if tableName == "Payer":
-                firstName = input("Nome: ").strip()
-                lastName = input("Sobrenome: ").strip()
-                email = input("E-mail: ").strip()
-                phone = input("Telefone: ").strip()
+                firstName = self.ask("First Name: ")
+                lastName = self.ask("Last Name: ")
+                email = self.ask("E-mail: ")
+                phone = self.ask("Phone: ")
 
                 self.db.insert(
                     "Payer",
@@ -41,7 +57,7 @@ class CLI:
                 )
 
             elif tableName == "Unity":
-                location = input("Localização da unidade: ").strip()
+                location = self.ask("Location of the unit: ")
 
                 self.db.insert(
                     "Unity",
@@ -50,13 +66,9 @@ class CLI:
 
             elif tableName == "CondominiumPayment":
 
-                paymentDate = input(
-                    "Data do pagamento (AAAA-MM-DD): "
-                ).strip()
+                paymentDate = self.ask("Payment date (AAAA-MM-DD): ")
 
-                pdf_path = input(
-                    "Caminho do comprovante PDF (opcional): "
-                ).strip()
+                pdf_path = self.ask("Path to the PDF receipt (optional): ")
 
                 comprovante = None
 
@@ -65,36 +77,36 @@ class CLI:
 
                     if not file.is_file():
                         raise FileNotFoundError(
-                            "Arquivo de comprovante não encontrado."
+                            f"{file} not found."
                         )
 
                     if file.suffix.lower() != ".pdf":
                         raise ValueError(
-                            "O arquivo informado precisa ser PDF."
+                            f"The {file.name} file must be a PDF."
                         )
 
                     with file.open("rb") as pdf:
                         comprovante = pdf.read()
 
-                yearRef = int(input("Ano de referência: "))
-                monthRef = int(input("Mês de referência: "))
+                yearRef = int(self.ask("Reference year: "))
+                monthRef = int(self.ask("Reference month: "))
 
                 if not 1 <= monthRef <= 12:
-                    raise ValueError("O mês deve estar entre 1 e 12.")
+                    raise ValueError("The month must be between 1 and 12.")
 
-                print("\n===== PAGADORES DISPONÍVEIS =====")
+                print("\n===== AVAILABLE PAYERS =====")
 
                 for record in self.db.select("Payer")[:10]:
-                    print(f"ID: {record[0]} | Nome: {record[1]} {record[2]}") # type: ignore
+                    print(f"ID: {record[0]} | Name: {record[1]} {record[2]}") # type: ignore
 
-                payer = int(input("\nID do pagador: "))
+                payer = int(self.ask("\nID of the payer:", clear=False))
 
-                print("\n===== UNIDADES DISPONÍVEIS =====")
+                print("\n===== AVAILABLE UNITS =====")
 
                 for record in self.db.select("Unity")[:10]:
-                    print(f"ID: {record[0]} | Localização: {record[1]}") # type: ignore
+                    print(f"ID: {record[0]} | Location: {record[1]}") # type: ignore
 
-                unity = int(input("\nID da unidade: "))
+                unity = int(self.ask("\nID of the unit:", clear=False))
 
                 self.db.insert(
                     "CondominiumPayment",
@@ -107,40 +119,40 @@ class CLI:
                 )
 
             else:
-                raise ValueError("Tabela não reconhecida.")
+                raise ValueError("Unexpected table name.")
 
-            print("\nRegistro inserido com sucesso!")
+            print("\nRecord inserted successfully!")
 
         except (ValueError, FileNotFoundError) as e:
-            print(f"\nErro: {e}")
+            print(f"\nError: {e}")
 
         except Exception as e:
-            print(f"\nErro ao inserir registro: {e}")
+            print(f"\nError on inserting record: {e}")
 
     def delete_record(self, tableName: str):
 
         try:
             if tableName == "Payer":
-                deleteRef = int(input("Identificador do pagador: "))
+                deleteRef = int(self.ask("ID of the payer: "))
 
             elif tableName == "Unity":
-                deleteRef = int(input("Identificador da unidade: "))
+                deleteRef = int(self.ask("ID of the unit: "))
 
             elif tableName == "CondominiumPayment":
-                deleteRef = int(input("Código do pagamento: "))
+                deleteRef = int(self.ask("ID of the payment: "))
 
             else:
-                raise ValueError("Tabela não reconhecida.")
+                raise ValueError("Unexpected table name.")
 
             self.db.delete(tableName, deleteRef)
 
-            print("\nRegistro removido com sucesso!")
+            print("\nRecord removed successfully!")
 
         except ValueError as e:
-            print(f"\nErro: {e}")
+            print(f"\nError: {e}")
 
         except Exception as e:
-            print(f"\nErro ao remover registro: {e}")
+            print(f"\nError on removing record: {e}")
 
     def list_records(self, tableName: str):
 
@@ -148,7 +160,7 @@ class CLI:
             records = self.db.select(tableName)
 
             if not records:
-                print("\nNenhum registro encontrado.")
+                print("\nNo records found.")
                 return
 
             print(f"\n===== {tableName.upper()} =====")
@@ -157,7 +169,7 @@ class CLI:
                 print(record)
 
         except Exception as e:
-            print(f"\nErro ao listar registros: {e}")
+            print(f"\nError on listing records: {e}")
 
     def list_payments(self):
 
@@ -165,10 +177,10 @@ class CLI:
             payments = self.db.listPayments()
 
             if not payments:
-                print("\nNenhum pagamento encontrado.")
+                print("\nNo payments found.")
                 return
 
-            print("\n===== PAGAMENTOS =====")
+            print("\n===== PAYMENTS =====")
 
             for payment in payments[:10]:
                 (
@@ -183,93 +195,101 @@ class CLI:
                 ) = payment
 
                 print(f"""
-Código: {cpId}
-Unidade: {unity}
-Pagador: {payerName}
-Data do pagamento: {paymentDate}
-Comprovante: {"Disponível" if comprovante else "Não disponível"}
-Ano de referência: {yearRef}
-Mês de referência: {monthRef}
-Data de registro: {registerDate}
-------------------------------
-""")
+                ID: {cpId}
+                Unit: {unity}
+                Payer: {payerName}
+                Payment Date: {paymentDate}
+                Receipt: {"Available" if comprovante else "Not available"}
+                Reference Year: {yearRef}
+                Reference Month: {monthRef}
+                Registration Date: {registerDate}
+                ------------------------------
+                """)
 
         except Exception as e:
-            print(f"\nErro ao listar pagamentos: {e}")
+            print(f"\nError on listing payments: {e}")
 
     def download_receipt(self):
 
         try:
-            cpId = int(input("Código do pagamento: "))
+            cpId = int(self.ask("ID of the payment: "))
 
-            output_path = input(
-                "Caminho para salvar o comprovante "
-                "(ex.: comprovante.pdf): "
-            ).strip()
-
-            if not output_path:
-                output_path = "comprovante.pdf"
+            output_path = self.ask(
+                "Path to save the receipt "
+                "(e.g., receipt.pdf): "
+            ) or "comprovante.pdf"
 
             if self.db.downloadComprovante(cpId, output_path):
-                print("\nComprovante baixado com sucesso!")
+                print("\nReceipt downloaded successfully!")
                 self.openAsUri(output_path)
 
             else:
-                print("\nComprovante não encontrado.")
+                print("\nReceipt not found.")
 
         except ValueError as e:
-            print(f"\nErro: {e}")
+            print(f"\nError: {e}")
 
         except Exception as e:
-            print(f"\nErro ao baixar comprovante: {e}")
+            print(f"\nError on downloading receipt: {e}")
 
     def manage_menu(self, tableName: str, menu: str):
 
         while True:
+            self.clear_console()
             print(menu)
 
-            option = input("Escolha uma opção: ").strip()
+            option = input("Choose an option: ").strip()
 
-            if option == "1":
-                self.insert_record(tableName)
+            match option:
+                case "1":
+                    self.insert_record(tableName)
+                    self.pause()
 
-            elif option == "2":
-                self.delete_record(tableName)
+                case "2":
+                    self.delete_record(tableName)
+                    self.pause()
 
-            elif option == "3":
-                self.list_records(tableName)
+                case "3":
+                    self.list_records(tableName)
+                    self.pause()
 
-            elif option == "0":
-                break
+                case "0":
+                    break
 
-            else:
-                print("\nOpção inválida.")
+                case _:
+                    print("\nInvalid option.")
+                    self.pause()
 
     def run(self):
 
         while True:
+            self.clear_console()
             print(MENU)
 
-            option = input("Escolha uma opção: ").strip()
+            option = input("Choose an option: ").strip()
 
-            if option == "1":
-                self.manage_menu("Payer", PAYERS)
+            match option:
+                case "1":
+                    self.manage_menu("Payer", PAYERS)
 
-            elif option == "2":
-                self.manage_menu("Unity", UNITS)
+                case "2":
+                    self.manage_menu("Unity", UNITS)
 
-            elif option == "3":
-                self.manage_menu("CondominiumPayment", PAYMENTS)
+                case "3":
+                    self.manage_menu("CondominiumPayment", PAYMENTS)
 
-            elif option == "4":
-                self.download_receipt()
+                case "4":
+                    self.download_receipt()
+                    self.pause()
 
-            elif option == "5":
-                self.list_payments()
+                case "5":
+                    self.list_payments()
+                    self.pause()
 
-            elif option == "0":
-                print("\nEncerrando o sistema...")
-                break
+                case "0":
+                    print("\nClosing the system...")
+                    break
 
-            else:
-                print("\nOpção inválida.")
+                case _:
+                    print("\nInvalid option.")
+                    self.pause()

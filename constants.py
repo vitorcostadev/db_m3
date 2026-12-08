@@ -41,3 +41,42 @@ PAYMENTS = f"""
 [3] - Listar todos os pagamentos
 [0] - Voltar ao menu
 """
+# Tables
+PROCEDURES = {
+    "insert": {
+        "Payer": "insertPayer",
+        "Unity": "insertUnity",
+        "CondominiumPayment": "insertCondominiumPayment"
+    },
+    "delete": {
+        "Payer": "deletePayer",
+        "Unity": "deleteUnity",
+        "CondominiumPayment": "deleteCondominiumPayment"
+    }
+}
+
+INSERT_FIELDS = {
+    "Payer": (
+        "firstName",
+        "lastName",
+        "email",
+        "phone"
+    ),
+    "Unity": (
+        "location",
+    ),
+    "CondominiumPayment": (
+        "paymentDate",
+        "comprovante",
+        "yearRef",
+        "monthRef",
+        "payer",
+        "unity"
+    )
+}
+
+ALLOWED_TABLES = {
+    "Payer",
+    "Unity",
+    "CondominiumPayment"
+}
